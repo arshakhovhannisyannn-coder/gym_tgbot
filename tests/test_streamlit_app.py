@@ -46,6 +46,21 @@ def test_muscle_field_only_for_build_muscle():
     assert not any(sb.key == "muscle" for sb in at.selectbox)
 
 
+@pytest.mark.parametrize("language", ["English", "Armenian", "Russian"])
+def test_missing_key_warning_names_gemini_variable(language):
+    """Regression: the warning must name GEMINI_API_KEY, never the old GROQ_KEY."""
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.selectbox(key="language").select(language).run()
+    at.button[0].click().run()
+
+    assert not at.exception
+    assert len(at.warning) == 1
+    warning = at.warning[0].value
+    assert warning == t(language, "missing_key")
+    assert "GEMINI_API_KEY" in warning
+    assert "GROQ" not in warning.upper()
+
+
 def test_without_key_shows_targets_and_warning():
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.number_input[0].set_value(28)

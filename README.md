@@ -126,6 +126,8 @@ streamlit run streamlit_app.py
 
 Then open the address Streamlit prints (usually http://localhost:8501).
 
+After pulling new code, stop Streamlit (Ctrl+C) and start it again: a running Streamlit server keeps already-imported modules such as `fitness_coach` in memory, so it can keep showing old texts until it restarts.
+
 ### Run the tests
 
 ```bash
