@@ -65,7 +65,7 @@ Features:
 
 Made with ❤️ using:
 • Aiogram
-• Groq AI
+• Google Gemini
 """
 
 
@@ -275,8 +275,8 @@ async def _generate_and_send(
 
     try:
         plan = await acreate_plan(profile_from_data(data), generator, FORMAT_HTML)
-    except AIGenerationError:
-        await message.answer(t(lang, "ai_error"), reply_markup=restart_keyboard(lang))
+    except AIGenerationError as error:
+        await message.answer(t(lang, error.kind), reply_markup=restart_keyboard(lang))
         await state.clear()
         return
     finally:

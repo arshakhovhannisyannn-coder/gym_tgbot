@@ -23,7 +23,7 @@ from telegram_bot import handlers  # noqa: E402
 from telegram_bot.formatting import split_message, strip_html  # noqa: E402
 from telegram_bot.keyboards import language_keyboard, options_keyboard  # noqa: E402
 from telegram_bot.states import ProfileStates  # noqa: E402
-from tests.conftest import make_fake_client  # noqa: E402
+from tests.conftest import make_fake_client, prompt_of  # noqa: E402
 
 
 def run(coro):
@@ -122,7 +122,7 @@ def test_lose_weight_flow_generates_plan_without_muscle_step():
     assert answers(message)[0] == t("English", "generating")
     assert answers(message)[-1] == "<b>Workout Plan</b>\nSquat – 3 x 10"
     message.loading.delete.assert_awaited()
-    prompt = completions.calls[0]["messages"][1]["content"]
+    prompt = prompt_of(completions.calls[0])
     assert "Target Muscle: Not applicable" in prompt
     assert "Activity: Moderate" in prompt
     assert run(state.get_state()) is None  # conversation finished
@@ -143,7 +143,7 @@ def test_build_muscle_flow_asks_for_muscle_group():
         return muscle_msg
 
     run(scenario())
-    assert "Target Muscle: Chest" in completions.calls[0]["messages"][1]["content"]
+    assert "Target Muscle: Chest" in prompt_of(completions.calls[0])
 
 
 def test_armenian_activity_uses_correct_factor():
@@ -163,7 +163,7 @@ def test_armenian_activity_uses_correct_factor():
         await handlers.proc_gender(new_message("Տղամարդ"), state, PlanGenerator(client))
 
     run(scenario())
-    prompt = completions.calls[0]["messages"][1]["content"]
+    prompt = prompt_of(completions.calls[0])
     assert "Activity: Very Active" in prompt
     assert "Calories: 3282" in prompt  # 1727.5 * 1.9
     assert "Respond ONLY in Armenian" in prompt
@@ -262,3 +262,19 @@ def test_dispatcher_wiring(fake_client):
     generator = PlanGenerator(client)
     dp = build_dispatcher(generator)
     assert dp["generator"] is generator
+
+
+def test_rate_limit_shows_specific_message():
+    class RateLimited(Exception):
+        code = 429
+
+    state = new_state()
+    client, _ = make_fake_client(error=RateLimited("RESOURCE_EXHAUSTED"))
+
+    async def scenario():
+        await walk_to_gender(state, lang_label="Հայերեն", goal="Lose Weight")
+        message = new_message("Կին")
+        await handlers.proc_gender(message, state, PlanGenerator(client))
+        return message
+
+    assert answers(run(scenario()))[-1] == t("Armenian", "ai_rate_limit")

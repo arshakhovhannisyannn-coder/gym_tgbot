@@ -7,7 +7,7 @@ A multilingual (Armenian, English, Russian) AI fitness coach with two interfaces
 1. **Telegram bot** ([@ArmSportCoachBot](https://t.me/ArmSportCoachBot)), built with aiogram 3
 2. **Streamlit web app**, a browser form with the same questionnaire and the same plans
 
-Both interfaces collect a short profile, calculate daily calorie and macronutrient targets, and use **Llama 3.3 70B** through the **Groq API** to generate a personalized workout plan and nutrition plan in the user's language.
+Both interfaces collect a short profile, calculate daily calorie and macronutrient targets, and use **Google Gemini** (a Flash model through the Gemini Developer API) to generate a personalized workout plan and nutrition plan in the user's language.
 
 > The plans are general guidance, not medical advice.
 
@@ -19,6 +19,7 @@ Both interfaces collect a short profile, calculate daily calorie and macronutrie
 - Daily calories (Mifflin–St Jeor BMR × activity factor) and macros (protein 2 g/kg, fat 0.8 g/kg, the remaining calories from carbs)
 - AI workout plan (5 exercises with sets × reps and a tip) and nutrition plan (breakfast, lunch, dinner, snack)
 - Input validation with clear, localized error messages
+- Clear, localized messages when the AI key is missing, the request limit is reached, the request times out or the key is rejected (the SDK retries temporary errors automatically)
 
 **Telegram bot**
 - Step-by-step conversation with reply keyboards and a Restart button at every step
@@ -30,7 +31,7 @@ Both interfaces collect a short profile, calculate daily calorie and macronutrie
 - One-page form with a language switcher
 - Daily targets shown as metric cards
 - Workout and nutrition plans in separate tabs
-- Without a Groq key it still shows the calculated targets and explains why the AI plan is missing
+- Without a Gemini key it still shows the calculated targets and explains why the AI plan is missing
 
 ## Architecture
 
@@ -49,10 +50,14 @@ Both interfaces collect a short profile, calculate daily calorie and macronutrie
                     │  service, ai           │
                     └──────────┬────────────┘
                                ▼
-                    Groq API · Llama 3.3 70B
+              Google Gemini Developer API (google-genai)
 ```
 
 The business logic has no dependency on Telegram or Streamlit. Options are stored as language-independent keys (for example `very_active`) and translated only for display, so the same calculation runs whatever language the user picks.
+
+### AI model
+
+The default model is `gemini-3.6-flash`, a stable Flash model from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). Change it with `GEMINI_MODEL`, for example to a Flash-Lite model for lower cost. Temperature is left at the model default, as Google recommends for Gemini 3 models.
 
 ## Repository structure
 
@@ -61,7 +66,7 @@ The business logic has no dependency on Telegram or Streamlit. Options are store
 ├── main.py                    # Telegram bot entry point
 ├── streamlit_app.py           # Streamlit entry point
 ├── fitness_coach/             # Shared business logic
-│   ├── ai.py                  # Groq client, PlanGenerator, error handling
+│   ├── ai.py                  # Gemini client, PlanGenerator, error handling
 │   ├── calculations.py        # BMR, TDEE, macros
 │   ├── constants.py           # Option keys, activity factors, input ranges
 │   ├── i18n.py                # Armenian / English / Russian texts and labels
@@ -87,10 +92,12 @@ The business logic has no dependency on Telegram or Streamlit. Options are store
 
 | Variable   | Used by          | Description                                          |
 |------------|------------------|------------------------------------------------------|
-| `TG_TOKEN` | Telegram bot     | Bot token from [@BotFather](https://t.me/BotFather)  |
-| `GROQ_KEY` | Both interfaces  | API key from [console.groq.com](https://console.groq.com) |
+| `TG_TOKEN` | Telegram bot | Bot token from [@BotFather](https://t.me/BotFather)  |
+| `GEMINI_API_KEY` | Both interfaces | API key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GEMINI_MODEL` | Both (optional) | Gemini model code. Default: `gemini-3.6-flash` |
+| `GEMINI_THINKING_LEVEL` | Both (optional) | `minimal`, `low`, `medium`, `high` or `default`. Default: `low`, for faster answers |
 
-Copy `.env.example` to `.env` and fill in your values. `.env` is ignored by git, so never commit real keys. For Streamlit Community Cloud, add `GROQ_KEY` under the app's **Secrets** instead.
+Copy `.env.example` to `.env` and fill in your values. `.env` is ignored by git, so never commit real keys. For Streamlit Community Cloud, add `GEMINI_API_KEY` under the app's **Secrets** instead.
 
 ## Local setup
 
@@ -139,7 +146,7 @@ _Screenshots coming soon._ They will be added to [`docs/screenshots/`](docs/scre
 
 ## Tech stack
 
-Python · aiogram 3 · Telegram Bot API · Groq API · Llama 3.3 70B · Streamlit · pytest · GitHub Actions
+Python · aiogram 3 · Telegram Bot API · Google Gemini API (google-genai) · Streamlit · pytest · GitHub Actions
 
 ## Notes
 

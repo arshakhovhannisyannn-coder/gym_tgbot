@@ -1,8 +1,8 @@
 """Streamlit web interface: ``streamlit run streamlit_app.py``.
 
 Uses the same business logic as the Telegram bot (``fitness_coach``).
-The Groq key is read from the GROQ_KEY environment variable or from
-Streamlit secrets (.streamlit/secrets.toml).
+The Gemini key is read from the GEMINI_API_KEY environment variable or from
+Streamlit secrets (.streamlit/secrets.toml); GEMINI_MODEL is optional.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Optional
 import streamlit as st
 from dotenv import load_dotenv
 
-from fitness_coach.ai import AIGenerationError, PlanGenerator, create_groq_client
+from fitness_coach.ai import AIGenerationError, PlanGenerator, create_gemini_client, get_model_name
 from fitness_coach.constants import (
     AGE_RANGE,
     HEIGHT_RANGE_CM,
@@ -46,19 +46,19 @@ st.markdown(
 )
 
 
-def get_groq_key() -> Optional[str]:
-    key = os.getenv("GROQ_KEY")
-    if key:
-        return key
+def get_secret(name: str) -> Optional[str]:
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
     try:
-        return st.secrets.get("GROQ_KEY")
+        return st.secrets.get(name) or None
     except Exception:  # no secrets.toml present
         return None
 
 
 @st.cache_resource(show_spinner=False)
-def get_generator(api_key: str) -> PlanGenerator:
-    return PlanGenerator(create_groq_client(api_key))
+def get_generator(api_key: str, model: str) -> PlanGenerator:
+    return PlanGenerator(create_gemini_client(api_key), model)
 
 
 def option_select(lang: str, category: str, label_key: str, horizontal: bool = False) -> str:
@@ -144,16 +144,17 @@ if submitted:
     st.session_state["plan_text"] = None
     st.session_state["plan_error"] = None
 
-    api_key = get_groq_key()
+    api_key = get_secret("GEMINI_API_KEY")
     if not api_key:
         st.session_state["plan_error"] = "missing_key"
     else:
         with st.spinner(t(lang, "spinner")):
             try:
-                plan = create_plan(profile, get_generator(api_key), FORMAT_MARKDOWN)
+                model = get_secret("GEMINI_MODEL") or get_model_name()
+                plan = create_plan(profile, get_generator(api_key, model), FORMAT_MARKDOWN)
                 st.session_state["plan_text"] = plan.text
-            except AIGenerationError:
-                st.session_state["plan_error"] = "ai_error"
+            except AIGenerationError as error:
+                st.session_state["plan_error"] = error.kind
 
 targets = st.session_state.get("targets")
 if targets:

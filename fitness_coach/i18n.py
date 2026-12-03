@@ -132,10 +132,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "weight_error": "Weight must be a number between {min} and {max} kg.",
         "option_error": "Please choose one of the options on the keyboard below.",
         "ai_error": "AI generation failed. Try again later.",
+        "ai_rate_limit": "The AI service is busy right now (request limit reached). Please try again in a minute.",
+        "ai_timeout": "The AI took too long to answer. Please try again.",
+        "ai_auth": "The AI service rejected the API key. Please contact the service owner.",
         "generating": "⏳ Generating your personal fitness plan...",
         # Web app
         "app_title": "AI Fitness Coach",
-        "app_subtitle": "Personal workout and nutrition plans powered by Llama 3.3 70B.",
+        "app_subtitle": "Personal workout and nutrition plans powered by Google Gemini.",
         "language_label": "Language",
         "profile_header": "Your profile",
         "age_label": "Age",
@@ -155,7 +158,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "workout_header": "Workout plan",
         "nutrition_header": "Nutrition plan",
         "full_plan_header": "Your plan",
-        "missing_key": "The GROQ_KEY environment variable is not set, so AI plans "
+        "missing_key": "The GEMINI_API_KEY environment variable is not set, so AI plans "
         "cannot be generated. Your daily targets are shown below.",
         "spinner": "Generating your plan...",
         "disclaimer": "This plan is general guidance, not medical advice.",
@@ -175,10 +178,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "weight_error": "Քաշը պետք է լինի թիվ {min}-ից {max} կգ միջակայքում։",
         "option_error": "Խնդրում ենք ընտրել ներքևի կոճակներից մեկը։",
         "ai_error": "AI գեներացիայի սխալ։ Փորձիր կրկին։",
+        "ai_rate_limit": "AI ծառայությունը հիմա զբաղված է (հարցումների սահմանաչափը լրացել է)։ Փորձիր մեկ րոպեից։",
+        "ai_timeout": "AI-ն չափազանց երկար էր պատասխանում։ Փորձիր կրկին։",
+        "ai_auth": "AI ծառայությունը մերժեց API բանալին։ Կապվիր ծառայության սեփականատիրոջ հետ։",
         "generating": "⏳ Ստեղծում եմ քո անհատական ֆիթնես պլանը...",
         # Web app
         "app_title": "AI Ֆիթնես Մարզիչ",
-        "app_subtitle": "Անհատական մարզման և սննդի պլաններ՝ Llama 3.3 70B-ի օգնությամբ։",
+        "app_subtitle": "Անհատական մարզման և սննդի պլաններ՝ Google Gemini-ի օգնությամբ։",
         "language_label": "Լեզու",
         "profile_header": "Քո տվյալները",
         "age_label": "Տարիք",
@@ -198,7 +204,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "workout_header": "Մարզման պլան",
         "nutrition_header": "Սննդի պլան",
         "full_plan_header": "Քո պլանը",
-        "missing_key": "GROQ_KEY միջավայրի փոփոխականը սահմանված չէ, ուստի AI պլանը "
+        "missing_key": "GEMINI_API_KEY միջավայրի փոփոխականը սահմանված չէ, ուստի AI պլանը "
         "հնարավոր չէ ստեղծել։ Քո օրական նորմաները ներկայացված են ստորև։",
         "spinner": "Ստեղծում եմ պլանը...",
         "disclaimer": "Այս պլանը ընդհանուր ուղեցույց է և բժշկական խորհուրդ չէ։",
@@ -218,10 +224,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "weight_error": "Вес должен быть числом от {min} до {max} кг.",
         "option_error": "Пожалуйста, выберите один из вариантов на клавиатуре ниже.",
         "ai_error": "Ошибка генерации AI. Попробуйте позже.",
+        "ai_rate_limit": "Сервис AI сейчас перегружен (достигнут лимит запросов). Попробуйте через минуту.",
+        "ai_timeout": "AI слишком долго отвечал. Попробуйте ещё раз.",
+        "ai_auth": "Сервис AI отклонил API-ключ. Свяжитесь с владельцем сервиса.",
         "generating": "⏳ Составляю ваш персональный фитнес-план...",
         # Web app
         "app_title": "AI Фитнес-тренер",
-        "app_subtitle": "Персональные планы тренировок и питания на базе Llama 3.3 70B.",
+        "app_subtitle": "Персональные планы тренировок и питания на базе Google Gemini.",
         "language_label": "Язык",
         "profile_header": "Ваш профиль",
         "age_label": "Возраст",
@@ -241,7 +250,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "workout_header": "План тренировок",
         "nutrition_header": "План питания",
         "full_plan_header": "Ваш план",
-        "missing_key": "Переменная окружения GROQ_KEY не задана, поэтому AI-план "
+        "missing_key": "Переменная окружения GEMINI_API_KEY не задана, поэтому AI-план "
         "нельзя сгенерировать. Ваши дневные нормы показаны ниже.",
         "spinner": "Составляю план...",
         "disclaimer": "Этот план носит общий характер и не является медицинской рекомендацией.",

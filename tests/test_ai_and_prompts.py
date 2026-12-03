@@ -3,8 +3,22 @@ from dataclasses import replace
 
 import pytest
 
-from fitness_coach.ai import MODEL, TEMPERATURE, AIGenerationError, PlanGenerator, create_groq_client
+from fitness_coach.ai import (
+    DEFAULT_MODEL,
+    ERROR_AUTH,
+    ERROR_GENERIC,
+    ERROR_RATE_LIMIT,
+    ERROR_TIMEOUT,
+    AIGenerationError,
+    PlanGenerator,
+    classify_error,
+    create_gemini_client,
+    get_api_key,
+    get_model_name,
+    get_thinking_level,
+)
 from fitness_coach.calculations import calculate_targets
+from fitness_coach.i18n import TEXTS
 from fitness_coach.prompts import (
     FORMAT_HTML,
     FORMAT_MARKDOWN,
@@ -15,24 +29,109 @@ from fitness_coach.prompts import (
     split_sections,
 )
 from fitness_coach.service import acreate_plan, create_plan
-from tests.conftest import make_fake_client
+from tests.conftest import make_fake_client, prompt_of
+
+
+class FakeAPIError(Exception):
+    """Mimics google.genai.errors.APIError, which carries the HTTP status in .code."""
+
+    def __init__(self, code, message="error"):
+        super().__init__(f"{code} {message}")
+        self.code = code
+
+
+class ReadTimeout(Exception):
+    """Same class name as httpx.ReadTimeout."""
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_THINKING_LEVEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def config_value(config, name):
+    return config[name] if isinstance(config, dict) else getattr(config, name)
 
 
 def test_generator_sends_expected_request(fake_client):
-    client, completions = fake_client
+    client, models = fake_client
     text = PlanGenerator(client).generate("hello")
     assert text.startswith("<b>Workout Plan</b>")
-    call = completions.calls[0]
-    assert call["model"] == MODEL == "llama-3.3-70b-versatile"
-    assert call["temperature"] == TEMPERATURE == 0.3
-    assert call["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
-    assert call["messages"][1] == {"role": "user", "content": "hello"}
+    call = models.calls[0]
+    assert call["model"] == DEFAULT_MODEL
+    assert prompt_of(call) == "hello"
+    assert config_value(call["config"], "system_instruction") == SYSTEM_PROMPT
 
 
-def test_generator_wraps_api_errors():
-    client, _ = make_fake_client(error=ConnectionError("network down"))
-    with pytest.raises(AIGenerationError):
+def test_default_model_is_a_flash_model():
+    assert DEFAULT_MODEL.startswith("gemini-") and "flash" in DEFAULT_MODEL
+
+
+def test_model_is_configurable(monkeypatch, fake_client):
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    client, models = fake_client
+    PlanGenerator(client).generate("hi")
+    assert models.calls[0]["model"] == "gemini-3.5-flash-lite"
+    assert PlanGenerator(client, model="custom").model == "custom"
+
+
+def test_api_key_and_model_from_env(monkeypatch):
+    assert get_api_key() is None
+    monkeypatch.setenv("GEMINI_API_KEY", "  ")
+    assert get_api_key() is None
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    assert get_api_key() == "test-key"
+    assert get_model_name() == DEFAULT_MODEL
+
+
+def test_thinking_level(monkeypatch):
+    assert get_thinking_level() == "low"
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "default")
+    assert get_thinking_level() is None
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "High")
+    assert get_thinking_level() == "high"
+
+
+def test_create_gemini_client_requires_key():
+    with pytest.raises(ValueError):
+        create_gemini_client("")
+
+
+@pytest.mark.parametrize(
+    "error, kind",
+    [
+        (FakeAPIError(429, "RESOURCE_EXHAUSTED"), ERROR_RATE_LIMIT),
+        (FakeAPIError(401), ERROR_AUTH),
+        (FakeAPIError(403, "PERMISSION_DENIED"), ERROR_AUTH),
+        (FakeAPIError(400, "API key not valid. Please pass a valid API key."), ERROR_AUTH),
+        (FakeAPIError(400, "Invalid argument"), ERROR_GENERIC),
+        (FakeAPIError(504, "DEADLINE_EXCEEDED"), ERROR_TIMEOUT),
+        (FakeAPIError(500, "INTERNAL"), ERROR_GENERIC),
+        (ReadTimeout("timed out"), ERROR_TIMEOUT),
+        (TimeoutError(), ERROR_TIMEOUT),
+        (ConnectionError("network down"), ERROR_GENERIC),
+    ],
+)
+def test_errors_are_classified(error, kind):
+    assert classify_error(error) == kind
+    client, _ = make_fake_client(error=error)
+    with pytest.raises(AIGenerationError) as info:
         PlanGenerator(client).generate("hello")
+    assert info.value.kind == kind
+
+
+@pytest.mark.parametrize("kind", [ERROR_GENERIC, ERROR_RATE_LIMIT, ERROR_TIMEOUT, ERROR_AUTH])
+def test_every_error_kind_is_translated(kind):
+    for lang in TEXTS:
+        assert TEXTS[lang][kind]
+
+
+def test_error_message_does_not_leak_details():
+    client, _ = make_fake_client(error=FakeAPIError(400, "API key not valid: secret-value"))
+    with pytest.raises(AIGenerationError) as info:
+        PlanGenerator(client).generate("hello")
+    assert "secret-value" not in str(info.value)
 
 
 @pytest.mark.parametrize("content", ["", "   ", None])
@@ -45,11 +144,6 @@ def test_generator_rejects_empty_answers(content):
 def test_async_generation(fake_client):
     client, _ = fake_client
     assert asyncio.run(PlanGenerator(client).agenerate("hi")).startswith("<b>")
-
-
-def test_create_groq_client_requires_key():
-    with pytest.raises(ValueError):
-        create_groq_client("")
 
 
 def test_html_prompt_keeps_original_structure(profile):
@@ -99,7 +193,7 @@ def test_create_plan_uses_shared_calculation(profile, fake_client):
     client, completions = fake_client
     plan = create_plan(profile, PlanGenerator(client))
     assert plan.targets == calculate_targets(28, 178, 75, "male", "moderate")
-    assert str(plan.targets.calories) in completions.calls[0]["messages"][1]["content"]
+    assert str(plan.targets.calories) in prompt_of(completions.calls[0])
 
 
 def test_acreate_plan(profile, fake_client):

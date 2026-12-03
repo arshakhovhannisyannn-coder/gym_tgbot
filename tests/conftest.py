@@ -11,25 +11,29 @@ if str(ROOT) not in sys.path:
 from fitness_coach.models import UserProfile  # noqa: E402
 
 
-class FakeCompletions:
-    """Stands in for ``groq.Groq().chat.completions`` - no network calls."""
+class FakeModels:
+    """Stands in for ``google.genai.Client().models`` - no network calls."""
 
     def __init__(self, content="<b>Workout Plan</b>\nSquat – 3 x 10", error=None):
         self.content = content
         self.error = error
         self.calls = []
 
-    def create(self, **kwargs):
+    def generate_content(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        message = SimpleNamespace(content=self.content)
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+        return SimpleNamespace(text=self.content)
 
 
 def make_fake_client(content="<b>Workout Plan</b>\nSquat – 3 x 10", error=None):
-    completions = FakeCompletions(content, error)
-    return SimpleNamespace(chat=SimpleNamespace(completions=completions)), completions
+    models = FakeModels(content, error)
+    return SimpleNamespace(models=models), models
+
+
+def prompt_of(call):
+    """The user prompt sent in one fake generate_content call."""
+    return call["contents"]
 
 
 @pytest.fixture

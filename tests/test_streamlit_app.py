@@ -11,6 +11,7 @@ pytest.importorskip("streamlit")
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
+from fitness_coach.i18n import t  # noqa: E402
 from fitness_coach.prompts import NUTRITION_MARKER, WORKOUT_MARKER  # noqa: E402
 from tests.conftest import make_fake_client  # noqa: E402
 
@@ -19,9 +20,14 @@ APP = str(Path(__file__).resolve().parent.parent / "streamlit_app.py")
 
 @pytest.fixture(autouse=True)
 def no_real_key(monkeypatch):
-    monkeypatch.delenv("GROQ_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
     # Make sure a developer's local .env never leaks into tests.
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False)
+    # The app caches its Gemini client; start every test with a fresh one.
+    import streamlit as st
+
+    st.cache_resource.clear()
 
 
 def test_app_renders_in_every_language():
@@ -56,8 +62,8 @@ def test_without_key_shows_targets_and_warning():
 def test_with_mocked_ai_shows_workout_and_nutrition_tabs(monkeypatch):
     content = f"Intro\n{WORKOUT_MARKER}\n**Squat** – 3 x 10\n{NUTRITION_MARKER}\n**Breakfast**: oats"
     client, completions = make_fake_client(content)
-    monkeypatch.setenv("GROQ_KEY", "test-key-not-real")
-    monkeypatch.setattr("fitness_coach.ai.create_groq_client", lambda key: client)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr("fitness_coach.ai.create_gemini_client", lambda key: client)
 
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.button[0].click().run()
@@ -67,3 +73,20 @@ def test_with_mocked_ai_shows_workout_and_nutrition_tabs(monkeypatch):
     assert len(at.tabs) == 2
     markdown = " ".join(m.value for m in at.markdown)
     assert "Squat" in markdown and "oats" in markdown
+
+
+def test_rate_limit_shows_localized_error(monkeypatch):
+    class RateLimited(Exception):
+        code = 429
+
+    client, _ = make_fake_client(error=RateLimited("RESOURCE_EXHAUSTED"))
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr("fitness_coach.ai.create_gemini_client", lambda key: client)
+
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.selectbox(key="language").select("Russian").run()
+    at.button[0].click().run()
+
+    assert not at.exception
+    assert at.error[0].value == t("Russian", "ai_rate_limit")
+    assert len(at.metric) == 4  # targets are still shown
