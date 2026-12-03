@@ -11,4 +11,3 @@ class ProfileStates(StatesGroup):
     level = State()
     gender = State()
     muscle = State()
-    processing = State()
